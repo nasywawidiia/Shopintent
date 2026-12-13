@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShopIntent - Prediksi Niat Beli Pengunjung</title>
+<meta name="description" content="Prediksi apakah sesi kunjungan di toko online berakhir dengan pembelian, memakai model Random Forest.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Kumpulan ikon -->
+<!-- Kumpulan ikon -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-cart" viewBox="0 0 24 24"><path d="M3 4h2.2l2 11h10.4l2-8H6.3"/><circle cx="9" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></symbol>
+    <symbol id="i-trend" viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12h.01"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol>
+    <symbol id="i-pages" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9 8h6M9 12h6M9 16h3"/></symbol>
+    <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="m12 13 4-4"/><path d="M12 13h.01"/></symbol>
+    <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v5h5"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></symbol>
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></symbol>
+    <symbol id="i-bars" viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></symbol>
+      <symbol id="i-chevl" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+      <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/></symbol>
+      <symbol id="i-bag" viewBox="0 0 24 24"><path d="M6 8h12l1 12H5z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9 6.8 19.7l1-5.9L3.5 9.7l5.9-.8z"/></symbol>
+  </defs>
+</svg>
+
+<div class="m-top"><span class="logo"><svg class="icon"><use href="#i-cart"/></svg></span>ShopIntent</div>
+
+<aside class="side">
+  <div class="side-top">
+    <a class="brand" href="#beranda" data-go aria-label="ShopIntent, ke beranda">
+      <span class="logo"><svg class="icon"><use href="#i-cart"/></svg></span>
+      <span class="brand-txt"><b>ShopIntent</b><small>Niat beli pengunjung</small></span>
+    </a>
+    <button type="button" class="side-toggle" id="side-toggle" aria-expanded="true" aria-label="Kecilkan sidebar" title="Kecilkan sidebar"><svg class="icon"><use href="#i-chevl"/></svg></button>
+  </div>
+  <nav aria-label="Navigasi utama">
+      <a href="#beranda" data-go data-nav title="Beranda"><svg class="icon"><use href="#i-home"/></svg><span>Beranda</span></a>
+      <a href="#prediksi" data-go data-nav title="Prediksi"><svg class="icon"><use href="#i-target"/></svg><span>Prediksi</span></a>
+      <a href="#model" data-go data-nav title="Evaluasi Model"><svg class="icon"><use href="#i-bars"/></svg><span>Evaluasi Model</span></a>
+      <a href="#profil" data-go data-nav title="Profil"><svg class="icon"><use href="#i-user"/></svg><span>Profil</span></a>
+  </nav>
+  <div class="side-card">
+    <img class="av" src="icon/foto.jpg" alt="" width="40" height="40">
+    <div class="side-card-txt"><b>Nasywa Widia Putri &middot; 2455301143</b><br>
+    Machine Learning<br>
+    Dosen: Assad Hidayat, S.Kom., M.Kom.<br>
+    Politeknik Caltex Riau</div>
+  </div>
+</aside>
+
+<main class="deck" id="deck">
+  <div class="track" id="track">
+<section class="view is-active" id="v-beranda" data-view="beranda" aria-label="Beranda">
+<div class="page full">
+<div class="hero-panel home">
+  <div class="hero-bg" aria-hidden="true"><svg class="scene-art" preserveAspectRatio="xMidYMid slice"></svg></div>
+  <div class="hero-grid">
+    <div class="hero-left">
+      <span class="pill-date">Prediksi niat beli pengunjung online shop</span>
+      <h1>Kenali pengunjung<br>yang siap membeli.</h1>
+      <p class="lead">Masukkan data satu sesi kunjungan di toko online, lalu model Random Forest memperkirakan peluang sesi itu berakhir dengan pembelian.</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="#prediksi" data-go>Mulai Prediksi</a>
+        <a class="btn btn-glass" href="#model" data-go>Lihat Evaluasi</a>
+      </div>
+      <div class="glass chart-card">
+        <div class="chart-head">
+          <h2>Sesi per Bulan</h2>
+          <div class="legend" aria-hidden="true"><span><i style="background:#2f5a3a"></i>Membeli</span><span><i style="background:#ebe7e1"></i>Tidak membeli</span></div>
+        </div>
+        <div class="bars" id="bars" role="img" aria-label="Diagram batang jumlah sesi per bulan pada dataset, dibagi sesi yang membeli dan tidak membeli"></div>
+        <div class="months" id="months" aria-hidden="true"></div>
+        <p class="chart-note">12.205 sesi unik pada dataset. Konversi tertinggi terjadi pada bulan November (25,5%).</p>
+      </div>
+    </div>
+    <div class="hero-right">
+      <div class="stat-row">
+        <div class="glass stat"><div class="eyebrow"><span>F1-score uji</span><svg class="icon"><use href="#i-trend"/></svg></div><div class="big">0,68</div><div class="sub">Random Forest</div></div>
+        <div class="glass stat"><div class="eyebrow"><span>Recall</span><svg class="icon"><use href="#i-target"/></svg></div><div class="big">73<small>%</small></div><div class="sub plain">Pembelian terdeteksi</div></div>
+      </div>
+      <div class="glass">
+        <div class="eyebrow"><h2>Faktor Paling Berpengaruh</h2><svg class="icon"><use href="#i-up"/></svg></div>
+        <ul class="factor-list">
+          <li><span class="badge-dot">PV</span><div><div class="name">PageValues</div><div class="desc">Nilai halaman sebelum transaksi</div></div><span class="val">0,521</span></li>
+          <li><span class="badge-dot">ER</span><div><div class="name">ExitRates</div><div class="desc">Persentase keluar dari halaman</div></div><span class="val">0,057</span></li>
+          <li><span class="badge-dot">Mo</span><div><div class="name">Month</div><div class="desc">Bulan kunjungan</div></div><span class="val">0,047</span></li>
+        </ul>
+        <p class="chart-note" style="margin-top:12px">Ukuran: penurunan PR-AUC saat fitur diacak (data uji).</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div>
+</section>
+<section class="view" id="v-prediksi" data-view="prediksi" aria-label="Prediksi">
+<div class="page">
+<div class="hero-panel compact">
+  <div class="hero-bg" aria-hidden="true"><svg class="scene-art" preserveAspectRatio="xMidYMid slice"></svg></div>
+  <h1>Prediksi Niat Beli</h1>
+  <p>Isi data sesi pada tiga kartu di bawah, atau mulai dari salah satu contoh. Semua isian sudah berisi nilai awal.</p>
+</div>
+      <div class="toolbar">
+        <div class="segmented" role="group" aria-label="Pilih varian model">
+          <button type="button" data-variant="lengkap" aria-pressed="true">Model lengkap</button>
+          <button type="button" data-variant="tanpa_pagevalues" aria-pressed="false">Tanpa PageValues</button>
+        </div>
+        <button type="button" class="chip" data-preset="intens">Contoh: sesi intens <svg class="icon"><use href="#i-chev"/></svg></button>
+        <button type="button" class="chip" data-preset="singkat">Contoh: sesi singkat <svg class="icon"><use href="#i-chev"/></svg></button>
+        <button type="button" class="chip" data-preset="baru">Contoh: pengunjung baru <svg class="icon"><use href="#i-chev"/></svg></button>
+        <span class="spacer"></span>
+        <button type="button" class="dark-btn" id="btn-reset-top" aria-label="Kembalikan semua isian ke nilai awal"><svg class="icon"><use href="#i-sliders"/></svg></button>
+      </div>
+      <p class="meta-line" id="variant-meta" aria-live="polite"></p>
+
+      <form id="form" novalidate autocomplete="off">
+        <div class="cards">
+
+          <!-- Kartu 1 -->
+          <article class="card">
+            <div class="card-head">
+              <span class="card-icon"><svg class="icon"><use href="#i-pages"/></svg></span>
+              <div><h3>Aktivitas Halaman</h3><div class="sub">Jumlah halaman dan durasi</div></div>
+              <span class="step">01</span>
+            </div>
+            <div class="panel">
+              <div class="field"><label for="Administrative">Halaman akun</label><input type="number" id="Administrative" name="Administrative" min="0" step="1" inputmode="numeric" required><span class="hint">Data: 0–27</span></div>
+              <div class="field"><label for="Administrative_Duration">Durasi akun (dtk)</label><input type="number" id="Administrative_Duration" name="Administrative_Duration" min="0" step="any" inputmode="decimal" required><span class="hint">Data: 0–3.399</span></div>
+              <div class="field"><label for="Informational">Halaman info</label><input type="number" id="Informational" name="Informational" min="0" step="1" inputmode="numeric" required><span class="hint">Data: 0–24</span></div>
+              <div class="field"><label for="Informational_Duration">Durasi info (dtk)</label><input type="number" id="Informational_Duration" name="Informational_Duration" min="0" step="any" inputmode="decimal" required><span class="hint">Data: 0–2.549</span></div>
+              <div class="field"><label for="ProductRelated">Halaman produk</label><input type="number" id="ProductRelated" name="ProductRelated" min="0" step="1" inputmode="numeric" required><span class="hint">Data: 0–705</span></div>
+              <div class="field"><label for="ProductRelated_Duration">Durasi produk (dtk)</label><input type="number" id="ProductRelated_Duration" name="ProductRelated_Duration" min="0" step="any" inputmode="decimal" required><span class="hint">Data: 0–63.974</span></div>
+            </div>
+            <div class="card-foot">
+              <span id="sum-pages">Total halaman: 0</span>
+              <svg class="spark" viewBox="0 0 76 28" aria-hidden="true"><polyline id="spark1" points="0,22 14,16 28,19 44,8 60,12 76,3" fill="none" stroke="#5f9b0f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+          </article>
+
+          <!-- Kartu 2 -->
+          <article class="card">
+            <div class="card-head">
+              <span class="card-icon"><svg class="icon"><use href="#i-gauge"/></svg></span>
+              <div><h3>Perilaku Sesi</h3><div class="sub">Indikator dari alat analitik</div></div>
+              <span class="step">02</span>
+            </div>
+            <div class="panel">
+              <div class="field"><label for="BounceRates">Bounce rate (%)</label><input type="number" id="BounceRates" name="BounceRates" min="0" max="100" step="any" inputmode="decimal" required><span class="hint">Data: 0–20%</span></div>
+              <div class="field"><label for="ExitRates">Exit rate (%)</label><input type="number" id="ExitRates" name="ExitRates" min="0" max="100" step="any" inputmode="decimal" required><span class="hint">Data: 0–20%</span></div>
+              <div class="field wide" id="field-pv"><label for="PageValues">PageValues</label><input type="number" id="PageValues" name="PageValues" min="0" step="any" inputmode="decimal" required><span class="hint" id="pv-hint">Rata-rata nilai halaman yang dikunjungi sebelum transaksi. 0 berarti tidak ada. Data: 0–362.</span></div>
+              <div class="field wide"><label for="SpecialDay">Kedekatan hari spesial</label>
+                <select id="SpecialDay" name="SpecialDay">
+                  <option value="0">0 &ndash; bukan masa hari spesial</option>
+                  <option value="0.2">0,2</option><option value="0.4">0,4</option><option value="0.6">0,6</option><option value="0.8">0,8</option>
+                  <option value="1">1 &ndash; tepat di hari spesial</option>
+                </select>
+              </div>
+            </div>
+            <div class="card-foot">
+              <span id="sum-behavior">Exit rate lebih tinggi dari bounce rate</span>
+              <span class="tag" id="pv-tag"><svg class="icon" style="width:13px;height:13px"><use href="#i-bolt"/></svg>PageValues aktif</span>
+            </div>
+          </article>
+
+          <!-- Kartu 3 -->
+          <article class="card">
+            <div class="card-head">
+              <span class="card-icon"><svg class="icon"><use href="#i-compass"/></svg></span>
+              <div><h3>Konteks Kunjungan</h3><div class="sub">Waktu, pengunjung, perangkat</div></div>
+              <span class="step">03</span>
+            </div>
+            <div class="panel">
+              <div class="field"><label for="Month">Bulan</label>
+                <select id="Month" name="Month">
+                  <option value="Feb">Februari</option><option value="Mar">Maret</option><option value="May">Mei</option><option value="Jun">Juni</option>
+                  <option value="Jul">Juli</option><option value="Aug">Agustus</option><option value="Sep">September</option><option value="Oct">Oktober</option>
+                  <option value="Nov">November</option><option value="Dec">Desember</option>
+                </select></div>
+              <div class="field"><label for="VisitorType">Pengunjung</label>
+                <select id="VisitorType" name="VisitorType">
+                  <option value="Returning_Visitor">Lama</option><option value="New_Visitor">Baru</option><option value="Other">Lainnya</option>
+                </select></div>
+              <div class="field wide"><span class="lbl" id="lbl-weekend">Hari akhir pekan</span>
+                <label class="switch"><input type="checkbox" id="Weekend" name="Weekend" aria-labelledby="lbl-weekend"><span class="track"></span><span class="txt" id="weekend-txt">Bukan akhir pekan</span></label></div>
+              <div class="field"><label for="OperatingSystems">Sistem operasi</label><select id="OperatingSystems" name="OperatingSystems"></select></div>
+              <div class="field"><label for="Browser">Browser</label><select id="Browser" name="Browser"></select></div>
+              <div class="field"><label for="Region">Wilayah</label><select id="Region" name="Region"></select></div>
+              <div class="field"><label for="TrafficType">Sumber trafik</label><select id="TrafficType" name="TrafficType"></select></div>
+            </div>
+            <div class="card-foot">
+              <span>Kode bersifat anonim pada dataset</span>
+              <span class="tag" id="ctx-tag">Pengunjung lama</span>
+            </div>
+          </article>
+        </div>
+
+        <div class="action-bar">
+          <p>Periksa isian, lalu tekan Prediksi. Hasil berupa probabilitas pembelian dan keputusan berdasarkan threshold model.</p>
+          <div class="btns">
+            <button type="button" class="btn btn-ghost" id="btn-reset"><svg class="icon" style="width:16px;height:16px"><use href="#i-reset"/></svg>Reset</button>
+            <button type="submit" class="btn btn-primary" id="btn-predict"><span class="spinner" aria-hidden="true"></span><span id="btn-label">Prediksi</span></button>
+          </div>
+        </div>
+      </form>
+      <!-- Hasil -->
+      <div class="result" id="result" data-state="idle" aria-live="polite">
+        <div class="gauge" aria-hidden="true">
+          <svg viewBox="0 0 140 140">
+            <circle class="bg" cx="70" cy="70" r="58"/>
+            <circle class="fg" id="gauge-fg" cx="70" cy="70" r="58" stroke-dasharray="364.4" stroke-dashoffset="364.4"/>
+            <line class="tick" id="gauge-tick" x1="70" y1="6" x2="70" y2="22" style="display:none"/>
+          </svg>
+          <div class="gauge-center"><b id="gauge-val">&ndash;</b><span>peluang beli</span></div>
+        </div>
+        <div>
+          <span class="verdict" id="verdict">Belum ada prediksi</span>
+          <h3 id="res-title">Isi data sesi lalu tekan Prediksi</h3>
+          <p id="res-text">Hasil akan tampil di sini beserta nilai probabilitas dan threshold yang dipakai.</p>
+          <div class="facts" id="facts" hidden></div>
+          <p class="fine" id="res-fine">Prediksi menggambarkan pola pada data historis dan bukan kepastian perilaku pengunjung.</p>
+        </div>
+      </div>
+<section class="cmp" id="cmp" aria-live="polite">
+  <div class="block-head"><h2>Bandingkan ketiga model</h2><p id="cmp-sum">Setelah kamu menekan Prediksi, Logistic Regression, Decision Tree, dan Random Forest dibandingkan di sini.</p></div>
+  <div class="card cmp-empty" id="cmp-empty"><div class="cmp-ghost" aria-hidden="true"><span style="width:62%"></span><span style="width:38%"></span><span style="width:74%"></span></div><p>Belum ada perbandingan. Isi data sesi di atas lalu tekan <b>Prediksi</b>.</p></div>
+  <div class="two-col" id="cmp-content" hidden style="grid-template-columns:1.25fr 1fr">
+    <div class="card">
+      <h3 class="t">Probabilitas pembelian per model</h3>
+      <p class="sub-t">Batang = peluang beli menurut model. Garis hitam = threshold: batang yang melewatinya berarti model memprediksi membeli.</p>
+      <div class="cmp-rows" id="cmp-rows"></div>
+      <div class="cmp-legend"><span><i class="lg yes"></i>Membeli</span><span><i class="lg no"></i>Tidak membeli</span><span><i class="lg thr"></i>Threshold model</span></div>
+    </div>
+    <div class="card">
+      <h3 class="t">Ringkasan</h3>
+      <div class="table-wrap"><table class="data cmp-table"><thead><tr><th>Model</th><th class="num">Peluang</th><th>Keputusan</th><th class="num">F1 uji</th></tr></thead><tbody id="cmp-body"></tbody></table></div>
+      <p class="note" style="margin:0" id="cmp-note"></p>
+    </div>
+  </div>
+</section>
+<footer class="foot"><span>Proyek Machine Learning &middot; Nasywa Widia Putri &middot; Politeknik Caltex Riau</span><span>Dataset: Online Shoppers Purchasing Intention (UCI) &middot; Versi 3 model</span></footer>
+</div>
+</section>
+<section class="view" id="v-model" data-view="model" aria-label="Evaluasi Model">
+<div class="page">
+<div class="hero-panel compact">
+  <div class="hero-bg" aria-hidden="true"><svg class="scene-art" preserveAspectRatio="xMidYMid slice"></svg></div>
+  <h1>Evaluasi Model</h1>
+  <p>Tiga algoritma diuji pada 2.441 data uji. Website memakai Random Forest karena PR-AUC validasi silang tertinggi.</p>
+</div>
+<section class="block" aria-labelledby="h-m1">
+      <div class="block-head"><h2 id="h-m1">Tiga model yang diuji</h2><p>Metrik kelas pembelian pada data uji, memakai threshold terbaik yang dipilih dari data latih.</p></div>
+      <div class="cards">
+        <article class="card model-card">
+          <div class="card-head"><span class="card-icon" style="font-weight:700">LR</span><div><h3>Logistic Regression</h3><div class="sub">Model linear</div></div></div>
+
+          <div class="panel"><div class="stat-mini"><div class="k">F1</div><div class="v">0,642</div></div><div class="stat-mini"><div class="k">Recall</div><div class="v">0,673</div></div><div class="stat-mini"><div class="k">PR-AUC</div><div class="v">0,664</div></div></div>
+          <div class="card-foot"><div class="bar-track" aria-hidden="true"><i style="width:66.4%"></i></div><span class="pill-btn off">Pembanding</span></div>
+        </article>
+        <article class="card model-card">
+          <div class="card-head"><span class="card-icon" style="font-weight:700">DT</span><div><h3>Decision Tree</h3><div class="sub">Model berbasis aturan</div></div></div>
+          <div class="panel"><div class="stat-mini"><div class="k">F1</div><div class="v">0,665</div></div><div class="stat-mini"><div class="k">Recall</div><div class="v">0,717</div></div><div class="stat-mini"><div class="k">PR-AUC</div><div class="v">0,702</div></div></div>
+          <div class="card-foot"><div class="bar-track" aria-hidden="true"><i style="width:70.2%"></i></div><span class="pill-btn off">Pembanding</span></div>
+        </article>
+        <article class="card model-card picked">
+          <div class="card-head"><span class="card-icon" style="font-weight:700;background:var(--green)">RF</span><div><h3>Random Forest</h3><div class="sub">Ensemble pohon keputusan</div></div></div>
+          <div class="panel"><div class="stat-mini"><div class="k">F1</div><div class="v g">0,679</div></div><div class="stat-mini"><div class="k">Recall</div><div class="v g">0,730</div></div><div class="stat-mini"><div class="k">PR-AUC</div><div class="v g">0,740</div></div></div>
+          <div class="card-foot"><div class="bar-track" aria-hidden="true"><i style="width:74%"></i></div><span class="pill-btn">Digunakan</span></div>
+        </article>
+      </div>
+    </section>
+<section class="block" aria-labelledby="h-m2">
+      <div class="block-head"><h2 id="h-m2">Pengaruh PageValues</h2><p>Tiga skenario fitur dengan hyperparameter yang sama. PR-AUC pada data uji.</p></div>
+      <div class="card">
+        <div class="table-wrap"><table class="data">
+          <thead><tr><th>Skenario fitur</th><th class="num">Logistic Regression</th><th class="num">Decision Tree</th><th class="num">Random Forest</th></tr></thead>
+          <tbody>
+            <tr><td>Lengkap</td><td class="num">0,664</td><td class="num">0,702</td><td class="num"><b>0,740</b></td></tr>
+            <tr><td>Tanpa <code>PageValues</code></td><td class="num">0,335</td><td class="num">0,334</td><td class="num"><b>0,368</b></td></tr>
+            <tr><td>Tanpa <code>PageValues</code>, <code>BounceRates</code>, <code>ExitRates</code></td><td class="num">0,324</td><td class="num">0,338</td><td class="num"><b>0,353</b></td></tr>
+          </tbody></table></div>
+        <p class="note" style="margin:0">PageValues sangat menentukan: tanpa fitur itu ROC-AUC Random Forest turun dari 0,930 menjadi 0,785. Karena itu website menyediakan dua varian dan menandai varian tanpa PageValues sebagai kurang akurat.</p>
+      </div>
+    </section>
+<section class="block" aria-labelledby="h-m3">
+      <div class="block-head"><h2 id="h-m3">Random Forest yang dipakai</h2><p>Model lengkap dengan 17 fitur mentah, threshold 0,614.</p></div>
+      <div class="two-col">
+        <div class="card">
+          <h3 style="margin:0;font-size:16px">Matriks konfusi (2.441 data uji)</h3>
+          <div class="cm" role="table" aria-label="Matriks konfusi Random Forest">
+            <div class="h"></div><div class="h">Prediksi tidak beli</div><div class="h">Prediksi beli</div>
+            <div class="h">Aktual<br>tidak beli</div><div class="c ok"><b>1.898</b>benar negatif</div><div class="c bad"><b>161</b>positif palsu</div>
+            <div class="h">Aktual<br>beli</div><div class="c bad"><b>103</b>negatif palsu</div><div class="c ok"><b>279</b>benar positif</div>
+          </div>
+          <p class="note" style="margin:0">Dari 382 sesi yang benar-benar membeli, 279 terdeteksi (recall 0,73). Dari semua sesi yang diprediksi membeli, 63,4% benar (presisi).</p>
+        </div>
+        <div class="card">
+          <h3 style="margin:0;font-size:16px">Parameter dan metrik</h3>
+          <dl class="kv">
+            <dt>Jumlah pohon</dt><dd>300</dd>
+            <dt>min_samples_leaf</dt><dd>5</dd>
+            <dt>max_features</dt><dd>0,3</dd>
+            <dt>max_depth</dt><dd>None</dd>
+            <dt>class_weight</dt><dd>balanced</dd>
+            <dt>Threshold</dt><dd>0,614</dd>
+            <dt>Akurasi</dt><dd>0,892</dd>
+            <dt>Presisi</dt><dd>0,634</dd>
+            <dt>ROC-AUC</dt><dd>0,930</dd>
+            <dt>PR-AUC (latih / CV / uji)</dt><dd>0,961 / 0,749 / 0,740</dd>
+          </dl>
+          <p class="note" style="margin:0">Selisih PR-AUC latih dan uji menunjukkan model cenderung overfit, tetapi nilai CV dan uji hampir sama.</p>
+        </div>
+      </div>
+    </section>
+<footer class="foot"><span>Proyek Machine Learning &middot; Nasywa Widia Putri &middot; Politeknik Caltex Riau</span><span>Dataset: Online Shoppers Purchasing Intention (UCI) &middot; Versi 3 model</span></footer>
+</div>
+</section>
+<section class="view" id="v-profil" data-view="profil" aria-label="Profil">
+<div class="page">
+<div class="hero-panel compact">
+  <div class="hero-bg" aria-hidden="true"><svg class="scene-art" preserveAspectRatio="xMidYMid slice"></svg></div>
+  <h1>Profil</h1>
+  <p>Pengembang, identitas project, dan panduan penggunaan ShopIntent.</p>
+</div>
+<div class="profile-card">
+  <div class="shop-motion" aria-hidden="true">
+    <span class="fl f1"><svg class="icon"><use href="#i-bag"/></svg></span>
+    <span class="fl f2"><svg class="icon"><use href="#i-box"/></svg></span>
+    <span class="fl f3"><svg class="icon"><use href="#i-cart"/></svg></span>
+    <span class="fl f4"><svg class="icon"><use href="#i-star"/></svg></span>
+    <span class="fl f5"><svg class="icon"><use href="#i-bag"/></svg></span>
+    <span class="fl f6"><svg class="icon"><use href="#i-box"/></svg></span>
+    <span class="fl f7"><svg class="icon"><use href="#i-star"/></svg></span>
+    <span class="fl f8"><svg class="icon"><use href="#i-cart"/></svg></span>
+    <div class="road"></div>
+    <div class="cart-run">
+      <span class="drop d1"></span><span class="drop d2"></span><span class="drop d3"></span>
+      <svg class="cart-svg" viewBox="0 0 110 76">
+        <path d="M4 6h14l12 44h58" fill="none" stroke="#efe3cf" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M20 16h82l-9 30H30z" fill="#efe3cf"/>
+        <path d="M34 26h58M37 36h52" stroke="#2f5a3a" stroke-width="3" stroke-linecap="round" opacity=".55"/>
+        <g class="wheel" style="transform-origin:40px 62px"><circle cx="40" cy="62" r="9" fill="#1d3a27" stroke="#efe3cf" stroke-width="3"/><path d="M40 55v14M33 62h14" stroke="#efe3cf" stroke-width="2"/></g>
+        <g class="wheel" style="transform-origin:82px 62px"><circle cx="82" cy="62" r="9" fill="#1d3a27" stroke="#efe3cf" stroke-width="3"/><path d="M82 55v14M75 62h14" stroke="#efe3cf" stroke-width="2"/></g>
+      </svg>
+    </div>
+  </div>
+  <div class="avatar-ring"><img src="icon/foto.jpg" alt="Foto Nasywa Widia Putri" width="140" height="140"></div>
+  <div>
+    <span class="tag-dev">PENGEMBANG SHOPINTENT</span>
+    <h2>Nasywa Widia Putri</h2>
+    <p>Mahasiswa Teknik Informatika, Politeknik Caltex Riau. Membangun ShopIntent sebagai Individual Project mata kuliah Machine Learning, dari persiapan data hingga aplikasi web yang dapat dipakai.</p>
+    <div class="chips"><span>NIM 2455301143</span><span>Kelas 3 TI D</span><span>Prodi Teknik Informatika</span></div>
+    <div class="chips links">
+      <a href="mailto:widia24ti@mahasiswa.pcr.ac.id"><svg class="icon"><use href="#i-mail"/></svg>widia24ti@mahasiswa.pcr.ac.id</a>
+      <a href="https://github.com/nasywawidiia" target="_blank" rel="noopener noreferrer"><svg class="icon"><use href="#i-code"/></svg>github.com/nasywawidiia</a>
+    </div>
+  </div>
+</div>
+<div class="stats" style="margin-top:18px">
+  <div class="stat-t t1"><div class="k">Sesi kunjungan</div><div class="v">12.205</div><div class="f">Data bersih Online Shoppers Intention</div></div>
+  <div class="stat-t t2"><div class="k">Fitur masukan</div><div class="v">17</div><div class="f">Perilaku halaman, waktu, dan konteks</div></div>
+  <div class="stat-t t3"><div class="k">Model dibandingkan</div><div class="v">3</div><div class="f">Logistic Regression, Decision Tree, Random Forest</div></div>
+  <div class="stat-t t4"><div class="k">PR-AUC data uji</div><div class="v">0,740</div><div class="f">Random Forest model lengkap</div></div>
+</div>
+<div class="block" style="margin-top:24px">
+  <div class="two-col" style="grid-template-columns:1.4fr 1fr">
+    <div class="card"><h3 class="t">Identitas project</h3>
+      <dl class="info">
+        <div class="info-row"><dt>Judul</dt><dd>Klasifikasi Niat Pembelian Pengunjung Online Shop</dd></div>
+        <div class="info-row"><dt>Dataset</dt><dd>Online Shoppers Purchasing Intention (UCI), 12.205 sesi unik setelah pembersihan</dd></div>
+        <div class="info-row"><dt>Target</dt><dd>Revenue: sesi berakhir dengan pembelian atau tidak</dd></div>
+        <div class="info-row"><dt>Model dipakai</dt><dd>Random Forest, dibandingkan dengan Logistic Regression dan Decision Tree</dd></div>
+        <div class="info-row"><dt>Metrik utama</dt><dd>PR-AUC dan F1-score kelas pembelian</dd></div>
+      </dl></div>
+    <div class="card"><span class="pill-tag">MATA KULIAH</span><h3 class="t">Machine Learning</h3>
+      <dl class="info">
+        <div class="info-row"><dt>Dosen</dt><dd>Assad Hidayat, S.Kom., M.Kom.</dd></div>
+        <div class="info-row"><dt>Kampus</dt><dd>Politeknik Caltex Riau</dd></div>
+        <div class="info-row"><dt>Kelas</dt><dd>3 TI D</dd></div>
+      </dl></div>
+  </div>
+</div>
+<div class="block" id="panduan" style="margin-top:36px">
+  <div class="block-head"><h2>Panduan penggunaan</h2><p>Tiga langkah memakai halaman Prediksi.</p></div>
+  <div class="steps">
+        <div class="step-card"><div class="n">1</div><h3>Isi data sesi</h3><p>Masukkan jumlah halaman, durasi, dan indikator perilaku dari satu sesi kunjungan. Gunakan tombol contoh untuk melihat isian yang wajar.</p></div>
+        <div class="step-card"><div class="n">2</div><h3>Pilih varian model</h3><p>Model lengkap memakai PageValues dan lebih akurat. Varian tanpa PageValues cocok bila nilai itu tidak tersedia, tetapi kinerjanya jauh lebih rendah.</p></div>
+        <div class="step-card"><div class="n">3</div><h3>Baca hasilnya</h3><p>Sesi diprediksi membeli jika probabilitas mencapai threshold model. Garis hitam pada lingkaran menandai threshold tersebut.</p></div>
+      </div>
+</div>
+<div class="block">
+  <div class="block-head"><h2>Arti setiap isian</h2><p>Deskripsi mengikuti dokumentasi dataset Online Shoppers Purchasing Intention (UCI).</p></div>
+  <div class="card"><div class="table-wrap"><table class="data">
+        <thead><tr><th>Fitur</th><th>Keterangan</th></tr></thead>
+        <tbody>
+            <tr><td><code>Administrative</code></td><td>Jumlah halaman jenis akun yang dikunjungi dalam sesi.</td></tr>
+            <tr><td><code>Administrative_Duration</code></td><td>Total waktu (detik) di halaman jenis akun.</td></tr>
+            <tr><td><code>Informational</code></td><td>Jumlah halaman informasi yang dikunjungi.</td></tr>
+            <tr><td><code>Informational_Duration</code></td><td>Total waktu (detik) di halaman informasi.</td></tr>
+            <tr><td><code>ProductRelated</code></td><td>Jumlah halaman produk yang dikunjungi.</td></tr>
+            <tr><td><code>ProductRelated_Duration</code></td><td>Total waktu (detik) di halaman produk.</td></tr>
+            <tr><td><code>BounceRates</code></td><td>Rata-rata bounce rate halaman yang dikunjungi (diisi dalam %).</td></tr>
+            <tr><td><code>ExitRates</code></td><td>Rata-rata exit rate halaman yang dikunjungi (diisi dalam %).</td></tr>
+            <tr><td><code>PageValues</code></td><td>Rata-rata nilai halaman yang dikunjungi sebelum transaksi selesai.</td></tr>
+            <tr><td><code>SpecialDay</code></td><td>Kedekatan tanggal kunjungan dengan hari spesial, 0 sampai 1.</td></tr>
+            <tr><td><code>Month</code></td><td>Bulan kunjungan.</td></tr>
+            <tr><td><code>VisitorType</code></td><td>Pengunjung lama, baru, atau lainnya.</td></tr>
+            <tr><td><code>Weekend</code></td><td>Apakah kunjungan terjadi pada akhir pekan.</td></tr>
+            <tr><td><code>OperatingSystems</code></td><td>Kode sistem operasi (anonim).</td></tr>
+            <tr><td><code>Browser</code></td><td>Kode browser (anonim).</td></tr>
+            <tr><td><code>Region</code></td><td>Kode wilayah (anonim).</td></tr>
+            <tr><td><code>TrafficType</code></td><td>Kode sumber trafik (anonim).</td></tr>
+        </tbody></table></div></div>
+  <div class="callout"><b>Perlu diingat.</b> Model dilatih pada data kunjungan selama satu tahun, sehingga hasilnya belum tentu berlaku untuk toko atau periode lain. Kode sistem operasi, browser, wilayah, dan sumber trafik bersifat anonim pada dataset, jadi artinya tidak dapat ditafsirkan.</div>
+</div>
+<footer class="foot"><span>Proyek Machine Learning &middot; Nasywa Widia Putri &middot; Politeknik Caltex Riau</span><span>Dataset: Online Shoppers Purchasing Intention (UCI) &middot; Versi 3 model</span></footer>
+</div>
+</section>
+  </div>
+</main>
+
+<script>
+/* ============================================================
+   ShopIntent - skrip bersama untuk semua halaman.
+   Setiap bagian hanya aktif bila elemennya ada di halaman tersebut.
+
+   KONFIGURASI PREDIKSI
+   Halaman Prediksi memerlukan server Flask yang memuat
+   model_lengkap.joblib dan model_tanpa_pagevalues.joblib.
+   Kontrak API:
+     POST  API_URL   Content-Type: application/json
+     Body  : { "model": "lengkap" | "tanpa_pagevalues", "data": { 17 fitur mentah } }
+     Balas : { "probability": 0..1, "label": 0 | 1, "threshold": 0..1 }
+   Jika server berada di alamat lain, ubah nilai API_URL di bawah ini, mis.
+     const API_URL = "https://alamat-server-anda/predict";
+   ============================================================ */
+(function () {
+  "use strict";
+  const API_URL = window.API_URL || "/predict";
+  const CMP_URL = API_URL.replace(/predict$/, "compare");
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+  /* ---------- Tanggal ---------- */
+  const today = $("#today");
+  if (today) today.textContent = new Date().toLocaleDateString("id-ID", { weekday: "short", day: "numeric", month: "long", year: "numeric" });
+
+  /* ---------- Tingkat pembelian per bulan (data asli dataset: [bulan, tidak membeli, membeli]) ---------- */
+  const MONTHLY = [["Feb",178,3],["Mar",1668,192],["May",2964,365],["Jun",256,29],["Jul",366,66],
+                   ["Aug",357,76],["Sep",362,86],["Oct",434,115],["Nov",2222,760],["Dec",1490,216]];
+  const MONTH_FULL = { Feb: "Februari", Mar: "Maret", May: "Mei", Jun: "Juni", Jul: "Juli", Aug: "Agustus", Sep: "September", Oct: "Oktober", Nov: "November", Dec: "Desember" };
+  const bars = $("#bars"), months = $("#months");
+  if (bars && months) {
+    const max = Math.max(...MONTHLY.map(m => m[1] + m[2]));
+    MONTHLY.forEach(([m, no, yes]) => {
+      const total = no + yes;
+      const col = document.createElement("div");
+      col.className = "bar-col";
+      col.title = `${MONTH_FULL[m]}: ${total.toLocaleString("id-ID")} sesi, ${yes.toLocaleString("id-ID")} membeli (${(yes / total * 100).toFixed(1).replace(".", ",")}%)`;
+      col.innerHTML = `<div class="seg no" style="height:${(no / max * 100).toFixed(1)}%"></div><div class="seg yes" style="height:${Math.max(yes / max * 100, 2.5).toFixed(1)}%"></div>`;
+      bars.appendChild(col);
+      const lab = document.createElement("span");
+      lab.textContent = MONTH_FULL[m].slice(0, 3);
+      months.appendChild(lab);
+    });
+  }
+
+  /* ---------- Latar bertema online shop: rak produk, label harga, tas, paket (SVG, dikaburkan) ---------- */
+  let sceneN = 0;
+  $$("svg.scene-art").forEach(svg => {
+    const NS = "http://www.w3.org/2000/svg", W = 1200, H = 640, n = ++sceneN;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    let seed = 21;
+    const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    const el = (tag, a, p) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); (p || svg).appendChild(e); return e; };
+    const defs = el("defs", {});
+    const blur = (id, s) => { const f = el("filter", { id: id + n, x: "-10%", y: "-10%", width: "120%", height: "120%" }, defs); el("feGaussianBlur", { stdDeviation: s }, f); };
+    blur("b3", 3); blur("b7", 7); blur("b12", 12);
+    const g = el("linearGradient", { id: "wall" + n, x1: "0", y1: "0", x2: "0", y2: "1" }, defs);
+    el("stop", { offset: "0", "stop-color": "#bdb5a8" }, g); el("stop", { offset: "1", "stop-color": "#8b8275" }, g);
+    el("rect", { width: W, height: H, fill: `url(#wall${n})` });
+
+    const cols = ["#4f8c32", "#2f5a3a", "#efe3cf", "#9b8576", "#c7a883", "#8fbe5f", "#e8ddd3"];
+    const shelves = el("g", { filter: `url(#b3${n})` });
+    [150, 330, 510].forEach(y => {
+      let x = -10;
+      while (x < W) {
+        const k = Math.floor(rnd() * 4), c = cols[Math.floor(rnd() * cols.length)];
+        const w = 44 + rnd() * 52, h = 52 + rnd() * 70, top = y - h;
+        if (k === 0) { el("rect", { x, y: top, width: w, height: h, rx: 5, fill: c }, shelves); el("rect", { x: x + 6, y: top + h * .3, width: w - 12, height: h * .3, rx: 3, fill: "#fffdf9", opacity: ".85" }, shelves); }
+        else if (k === 1) { el("rect", { x: x + w * .3, y: top - 14, width: w * .4, height: 18, rx: 3, fill: "#5a5348" }, shelves); el("rect", { x, y: top, width: w * .8, height: h, rx: 12, fill: c }, shelves); el("rect", { x: x + 5, y: top + h * .35, width: w * .8 - 10, height: h * .25, rx: 3, fill: "#fffdf9", opacity: ".8" }, shelves); }
+        else if (k === 2) { el("path", { d: `M${x + 6} ${top} h${w - 12} l${8} ${h} h${-(w + 4)} z`, fill: c }, shelves); el("path", { d: `M${x + w * .3} ${top} q${w * .2} ${-26} ${w * .4} 0`, fill: "none", stroke: "#5a5348", "stroke-width": 3 }, shelves); }
+        else { el("rect", { x, y: top + h * .2, width: w, height: h * .8, rx: 4, fill: c }, shelves); el("rect", { x: x + w * .42, y: top + h * .2, width: w * .16, height: h * .8, fill: "#fffdf9", opacity: ".45" }, shelves); }
+        x += w + 8 + rnd() * 14;
+      }
+      el("rect", { x: 0, y, width: W, height: 12, fill: "#6e665a" }, shelves);
+      // label harga yang menggantung di tepi rak
+      for (let i = 0; i < 9; i++) {
+        const px = 40 + rnd() * (W - 120);
+        el("rect", { x: px, y: y + 14, width: 46, height: 24, rx: 5, fill: "#fffdf9", opacity: ".92" }, shelves);
+        el("rect", { x: px + 6, y: y + 20, width: 22, height: 5, rx: 2.5, fill: "#2f5a3a" }, shelves);
+        el("rect", { x: px + 6, y: y + 28, width: 32, height: 4, rx: 2, fill: "#b9b1a2" }, shelves);
+      }
+    });
+
+    // bokeh lampu toko
+    const bok = el("g", { filter: `url(#b7${n})` });
+    for (let i = 0; i < 16; i++) el("circle", { cx: rnd() * W, cy: rnd() * H * .7, r: 10 + rnd() * 26, fill: "#fff6dd", opacity: (.1 + rnd() * .16).toFixed(2) }, bok);
+
+    // tas belanja dan paket di depan (sangat kabur)
+    const fg = el("g", { filter: `url(#b12${n})` });
+    el("path", { d: "M-20 640 L40 360 H300 L350 640 Z", fill: "#c7a883" }, fg);
+    el("path", { d: "M90 370 q70 -120 140 0", fill: "none", stroke: "#8a6e4c", "stroke-width": 16 }, fg);
+    el("rect", { x: 820, y: 450, width: 260, height: 200, rx: 10, fill: "#d6b994" }, fg);
+    el("rect", { x: 930, y: 450, width: 40, height: 200, fill: "#b08d66" }, fg);
+    el("rect", { x: 900, y: 340, width: 170, height: 120, rx: 10, fill: "#c7a883" }, fg);
+    el("path", { d: "M1040 640 L1090 420 H1230 V640 Z", fill: "#4f8c32" }, fg);
+    el("path", { d: "M1100 430 q40 -100 80 0", fill: "none", stroke: "#2f5a3a", "stroke-width": 12 }, fg);
+  });
+
+  /* ---------- Satu halaman: menu menggeser tampilan ke samping ---------- */
+  const views = $$("[data-view]");
+  const track = $("#track");
+  if (track) {
+    const ids = views.map(v => v.dataset.view);
+    let cur = 0;
+    const navLinks = $$("a[data-nav]");
+    const show = (idx) => {
+      cur = idx;
+      views.forEach((v, i) => {
+        v.classList.toggle("is-active", i === idx);
+        v.toggleAttribute("inert", i !== idx);
+        v.setAttribute("aria-hidden", String(i !== idx));
+        if (i !== idx) setTimeout(() => { if (cur !== i) v.scrollTop = 0; }, 450);
+      });
+      navLinks.forEach(a => { if (a.getAttribute("href") === "#" + ids[idx]) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+      document.title = (ids[idx] === "beranda" ? "ShopIntent - Prediksi Niat Beli Pengunjung" : views[idx].getAttribute("aria-label") + " - ShopIntent");
+    };
+    const fromHash = () => { const i = ids.indexOf(location.hash.slice(1)); return i < 0 ? 0 : i; };
+    document.addEventListener("click", e => {
+      const a = e.target.closest("a[data-go]");
+      if (!a) return;
+      e.preventDefault();
+      const id = a.getAttribute("href").slice(1);
+      if (location.hash.slice(1) !== id) history.pushState(null, "", "#" + id);
+      show(ids.indexOf(id));
+    });
+    window.addEventListener("popstate", () => show(fromHash()));
+    show(fromHash());
+  }
+
+  /* ---------- Sidebar bisa dikecilkan ---------- */
+  const sideBtn = $("#side-toggle");
+  if (sideBtn) {
+    const apply = (small) => {
+      document.body.classList.toggle("side-collapsed", small);
+      sideBtn.setAttribute("aria-expanded", String(!small));
+      const t = small ? "Besarkan sidebar" : "Kecilkan sidebar";
+      sideBtn.setAttribute("aria-label", t); sideBtn.title = t;
+    };
+    let saved = false;
+    try { saved = localStorage.getItem("shopintent-side") === "1"; } catch (e) {}
+    apply(saved);
+    sideBtn.addEventListener("click", () => {
+      const small = !document.body.classList.contains("side-collapsed");
+      apply(small);
+      try { localStorage.setItem("shopintent-side", small ? "1" : "0"); } catch (e) {}
+    });
+  }
+
+  /* ============================================================
+     HALAMAN PREDIKSI (aktif hanya jika formulir ada)
+     ============================================================ */
+  const form = $("#form");
+  if (!form) return;
+
+  const VARIANTS = {
+    lengkap:          { name: "Model lengkap",    threshold: 0.614, f1: "0,68", prauc: "0,74", note: "" },
+    tanpa_pagevalues: { name: "Tanpa PageValues", threshold: 0.448, f1: "0,42", prauc: "0,37", note: "Kinerja jauh lebih rendah daripada model lengkap." }
+  };
+  const DEFAULTS = {
+    Administrative: 1, Administrative_Duration: 30, Informational: 0, Informational_Duration: 0,
+    ProductRelated: 18, ProductRelated_Duration: 600, BounceRates: 0.3, ExitRates: 2.5, PageValues: 0, SpecialDay: "0",
+    Month: "May", VisitorType: "Returning_Visitor", Weekend: false, OperatingSystems: "2", Browser: "2", Region: "1", TrafficType: "2"
+  };
+  const PRESETS = {
+    intens:  { Administrative: 2, Administrative_Duration: 60, Informational: 1, Informational_Duration: 40, ProductRelated: 30, ProductRelated_Duration: 1200,
+               BounceRates: 1, ExitRates: 2, PageValues: 25, SpecialDay: "0", Month: "Nov", VisitorType: "Returning_Visitor", Weekend: false,
+               OperatingSystems: "2", Browser: "2", Region: "1", TrafficType: "2" },
+    singkat: { Administrative: 0, Administrative_Duration: 0, Informational: 0, Informational_Duration: 0, ProductRelated: 2, ProductRelated_Duration: 30,
+               BounceRates: 20, ExitRates: 20, PageValues: 0, SpecialDay: "0", Month: "May", VisitorType: "Returning_Visitor", Weekend: false,
+               OperatingSystems: "1", Browser: "1", Region: "3", TrafficType: "1" },
+    baru:    { Administrative: 1, Administrative_Duration: 20, Informational: 0, Informational_Duration: 0, ProductRelated: 8, ProductRelated_Duration: 250,
+               BounceRates: 4, ExitRates: 8, PageValues: 0, SpecialDay: "0", Month: "Sep", VisitorType: "New_Visitor", Weekend: true,
+               OperatingSystems: "2", Browser: "2", Region: "1", TrafficType: "2" }
+  };
+  const OPTIONS = {
+    OperatingSystems: ["1","2","3","4","5","6","7","8"],
+    Browser: ["1","2","3","4","5","6","7","8","9","10","11","12","13"],
+    Region: ["1","2","3","4","5","6","7","8","9"],
+    TrafficType: ["1","2","3","4","5","6","7","8","9","10","11","13","14","15","16","17","18","19","20"]
+  };
+  const LABELS = { OperatingSystems: "Sistem", Browser: "Browser", Region: "Wilayah", TrafficType: "Sumber" };
+  const NUM_INT = ["Administrative", "Informational", "ProductRelated"];
+  const NUM_FLOAT = ["Administrative_Duration", "Informational_Duration", "ProductRelated_Duration", "PageValues"];
+  let variant = "lengkap";
+
+  Object.entries(OPTIONS).forEach(([id, vals]) => {
+    $("#" + id).innerHTML = vals.map(v => `<option value="${v}">${LABELS[id]} ${v}</option>`).join("");
+  });
+
+  function setValues(v) {
+    Object.entries(v).forEach(([k, val]) => {
+      const el = form.elements[k];
+      if (!el) return;
+      if (el.type === "checkbox") el.checked = !!val; else el.value = val;
+    });
+    refreshDerived();
+  }
+  function readValues() {
+    const o = {};
+    for (const k of NUM_INT) o[k] = parseInt(form.elements[k].value, 10);
+    for (const k of NUM_FLOAT) o[k] = parseFloat(form.elements[k].value);
+    o.BounceRates = parseFloat(form.elements.BounceRates.value) / 100;   // % -> pecahan
+    o.ExitRates = parseFloat(form.elements.ExitRates.value) / 100;
+    o.SpecialDay = parseFloat(form.elements.SpecialDay.value);
+    ["Month", "VisitorType", "OperatingSystems", "Browser", "Region", "TrafficType"].forEach(k => o[k] = form.elements[k].value);
+    o.Weekend = form.elements.Weekend.checked;
+    if (variant === "tanpa_pagevalues") o.PageValues = 0;               // tidak dipakai model, tetap dikirim agar 17 fitur lengkap
+    return o;
+  }
+
+  function refreshDerived() {
+    const n = k => parseFloat(form.elements[k].value) || 0;
+    const pages = n("Administrative") + n("Informational") + n("ProductRelated");
+    const dur = n("Administrative_Duration") + n("Informational_Duration") + n("ProductRelated_Duration");
+    $("#sum-pages").textContent = `Total ${pages.toLocaleString("id-ID")} halaman, ${Math.round(dur).toLocaleString("id-ID")} dtk`;
+    const b = n("BounceRates"), e = n("ExitRates");
+    $("#sum-behavior").textContent = e > b ? "Exit rate lebih tinggi dari bounce rate" : e < b ? "Bounce rate lebih tinggi dari exit rate" : "Bounce rate sama dengan exit rate";
+    $("#weekend-txt").textContent = form.elements.Weekend.checked ? "Akhir pekan" : "Bukan akhir pekan";
+    $("#ctx-tag").textContent = "Pengunjung " + form.elements.VisitorType.selectedOptions[0].textContent.toLowerCase();
+    const pts = [n("Administrative"), n("Informational"), n("ProductRelated")].map(v => Math.log1p(Math.max(v, 0)));
+    const m = Math.max(...pts, 1), ys = pts.map(v => 24 - v / m * 20);
+    $("#spark1").setAttribute("points", `0,${ys[0] + 2} 26,${ys[0]} 38,${ys[1]} 52,${ys[2]} 76,${Math.max(ys[2] - 2, 2)}`);
+  }
+  form.addEventListener("input", refreshDerived);
+
+  function setVariant(v) {
+    variant = v;
+    $$("[data-variant]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.variant === v)));
+    const meta = VARIANTS[v], off = v === "tanpa_pagevalues";
+    $("#variant-meta").innerHTML = `<strong>${meta.name}</strong> &middot; threshold ${String(meta.threshold).replace(".", ",")} &middot; F1 uji ${meta.f1} &middot; PR-AUC uji ${meta.prauc}` + (meta.note ? ` &middot; ${meta.note}` : "");
+    $("#variant-meta").classList.toggle("warn", off);
+    form.elements.PageValues.disabled = off;
+    $("#field-pv").classList.toggle("disabled", off);
+    $("#pv-hint").textContent = off ? "Tidak dipakai pada varian ini." : "Rata-rata nilai halaman yang dikunjungi sebelum transaksi. 0 berarti tidak ada. Data: 0–362.";
+    $("#pv-tag").innerHTML = off ? "PageValues nonaktif" : `<svg class="icon" style="width:13px;height:13px"><use href="#i-bolt"/></svg>PageValues aktif`;
+    $("#pv-tag").style.cssText = off ? "background:#ececea;color:#6b6b66" : "";
+    resetResult();
+  }
+  $$("[data-variant]").forEach(b => b.addEventListener("click", () => setVariant(b.dataset.variant)));
+  $$("[data-preset]").forEach(b => b.addEventListener("click", () => { setValues(PRESETS[b.dataset.preset]); resetResult(); }));
+  const doReset = () => { setValues(DEFAULTS); resetResult(); };
+  $("#btn-reset").addEventListener("click", doReset);
+  $("#btn-reset-top").addEventListener("click", doReset);
+
+  const result = $("#result"), CIRC = 2 * Math.PI * 58;
+  const pct = x => (x * 100).toFixed(1).replace(".", ",") + "%";
+  function setGauge(p, thr) {
+    $("#gauge-fg").style.strokeDashoffset = CIRC * (1 - (p == null ? 0 : p));
+    const tick = $("#gauge-tick");
+    if (thr == null) { tick.style.display = "none"; return; }
+    tick.style.display = ""; tick.setAttribute("transform", `rotate(${thr * 360} 70 70)`);
+  }
+  function resetResult() {
+    result.dataset.state = "idle";
+    setGauge(null, null);
+    $("#gauge-val").textContent = "–";
+    $("#verdict").textContent = "Belum ada prediksi";
+    $("#res-title").textContent = "Isi data sesi lalu tekan Prediksi";
+    $("#res-text").textContent = "Hasil akan tampil di sini beserta nilai probabilitas dan threshold yang dipakai.";
+    $("#facts").hidden = true;
+    const fine = $("#res-fine"); fine.className = "fine";
+    fine.textContent = "Prediksi menggambarkan pola pada data historis dan bukan kepastian perilaku pengunjung.";
+    hideCmp();
+  }
+  function showResult(r) {
+    const yes = r.probability >= r.threshold;
+    result.dataset.state = yes ? "yes" : "no";
+    setGauge(r.probability, r.threshold);
+    $("#gauge-val").textContent = pct(r.probability);
+    $("#verdict").textContent = yes ? "Berpotensi membeli" : "Belum berpotensi membeli";
+    $("#res-title").textContent = yes ? "Sesi ini diprediksi berakhir dengan pembelian" : "Sesi ini diprediksi tidak berakhir dengan pembelian";
+    $("#res-text").textContent = yes ? "Probabilitas pembelian mencapai atau melampaui threshold model." : "Probabilitas pembelian berada di bawah threshold model.";
+    const f = $("#facts"); f.hidden = false;
+    f.innerHTML = `<div class="fact"><b>${pct(r.probability)}</b>Probabilitas beli</div>
+                   <div class="fact"><b>${pct(r.threshold)}</b>Threshold</div>
+                   <div class="fact"><b>${VARIANTS[variant].name}</b>Random Forest</div>`;
+    const fine = $("#res-fine");
+    fine.className = variant === "tanpa_pagevalues" ? "fine warn" : "fine";
+    fine.textContent = variant === "tanpa_pagevalues"
+      ? "Varian tanpa PageValues kurang akurat (F1 uji 0,42). Perlakukan hasil ini sebagai perkiraan kasar."
+      : "Prediksi menggambarkan pola pada data historis dan bukan kepastian perilaku pengunjung.";
+  }
+  function showCmp(list) {
+    const box = $("#cmp-content"); if (!box) return;
+    box.hidden = false; $("#cmp-empty").hidden = true;
+    const yes = list.filter(x => x.label === 1).length;
+    $("#cmp-sum").textContent = yes === 3 ? "Ketiga model sepakat: sesi ini diprediksi membeli."
+      : yes === 0 ? "Ketiga model sepakat: sesi ini diprediksi tidak membeli."
+      : `${yes} dari 3 model memprediksi membeli, jadi model berbeda pendapat.`;
+    $("#cmp-rows").innerHTML = list.map(x => {
+      const buy = x.label === 1, w = (x.probability * 100).toFixed(1), t = (x.threshold * 100).toFixed(1);
+      return `<div class="cmp-row"><div class="cmp-name">${x.nama}${x.kode === "rf" ? '<em>dipakai</em>' : ""}</div>
+        <div class="cmp-track" role="img" aria-label="${x.nama}: peluang ${pct(x.probability)}, threshold ${pct(x.threshold)}, ${buy ? "membeli" : "tidak membeli"}">
+          <i class="${buy ? "yes" : "no"}" style="width:${w}%"></i><b style="left:${t}%"></b></div>
+        <div class="cmp-val"><strong>${pct(x.probability)}</strong><span>thr ${pct(x.threshold)}</span></div></div>`;
+    }).join("");
+    $("#cmp-body").innerHTML = list.map(x => `<tr class="${x.kode === "rf" ? "pick" : ""}"><td>${x.nama}</td><td class="num">${pct(x.probability)}</td>
+      <td><span class="dec ${x.label ? "yes" : "no"}">${x.label ? "Membeli" : "Tidak"}</span></td><td class="num">${x.f1_uji.toFixed(3).replace(".", ",")}</td></tr>`).join("");
+    $("#cmp-note").textContent = yes === 3 || yes === 0
+      ? "Kesepakatan ketiga model membuat hasil lebih meyakinkan. Random Forest tetap menjadi acuan karena kinerjanya terbaik pada data uji."
+      : "Jika model berbeda pendapat, utamakan Random Forest karena kinerjanya terbaik pada data uji (F1 dan PR-AUC tertinggi).";
+  }
+  function hideCmp() {
+    const b = $("#cmp-content"); if (!b) return;
+    b.hidden = true; $("#cmp-empty").hidden = false;
+    $("#cmp-sum").textContent = "Setelah kamu menekan Prediksi, Logistic Regression, Decision Tree, dan Random Forest dibandingkan di sini.";
+  }
+  function showError(msg) {
+    result.dataset.state = "error";
+    setGauge(null, null);
+    $("#gauge-val").textContent = "!";
+    $("#verdict").textContent = "Prediksi gagal";
+    const lokal = location.protocol === "file:";
+    $("#res-title").textContent = "Server prediksi tidak dapat dihubungi";
+    $("#res-text").textContent = lokal
+      ? "Halaman ini dibuka langsung dari file, padahal model hanya bisa dijalankan oleh server Flask. Jalankan app.py lalu buka http://127.0.0.1:5000."
+      : msg;
+    $("#facts").hidden = true;
+    const fine = $("#res-fine"); fine.className = "fine";
+    fine.textContent = "Di folder proyek, jalankan: python app.py, lalu buka http://127.0.0.1:5000 di browser.";
+    hideCmp();
+  }
+
+  form.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    if (!form.checkValidity()) { form.reportValidity(); return; }
+    const btn = $("#btn-predict");
+    btn.disabled = true; btn.classList.add("loading"); $("#btn-label").textContent = "Memproses";
+    try {
+      let res = await fetch(CMP_URL, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ varian: variant, data: readValues() })
+      });
+      if (res.status === 404) {
+        // app.py versi lama belum punya /compare: tetap prediksi dengan Random Forest saja
+        res = await fetch(API_URL, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ model: variant, data: readValues() })
+        });
+        if (!res.ok) throw new Error(`Server membalas status ${res.status}.`);
+        const one = await res.json();
+        if (typeof one.probability !== "number") throw new Error("Balasan server tidak berisi probabilitas.");
+        if (typeof one.threshold !== "number") one.threshold = VARIANTS[variant].threshold;
+        showResult(one);
+        hideCmp();
+        $("#cmp-sum").textContent = "Perbandingan belum tersedia: app.py yang berjalan masih versi lama. Hentikan server (Ctrl+C), pakai app.py terbaru, lalu jalankan lagi.";
+        return;
+      }
+      if (!res.ok) throw new Error(`Server membalas status ${res.status}.`);
+      const out = await res.json();
+      const rf = (out.hasil || []).find(x => x.kode === "rf");
+      if (!rf || typeof rf.probability !== "number") throw new Error("Balasan server tidak berisi probabilitas.");
+      showResult(rf);
+      showCmp(out.hasil);
+    } catch (err) {
+      showError(err instanceof TypeError ? "Permintaan tidak sampai ke server (jaringan atau alamat API salah)." : err.message);
+    } finally {
+      btn.disabled = false; btn.classList.remove("loading"); $("#btn-label").textContent = "Prediksi";
+    }
+  });
+
+  setValues(DEFAULTS);
+  setVariant("lengkap");
+})();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,264 @@
+{
+  "model": "Random Forest",
+  "fitur_masukan": [
+    "Administrative",
+    "Administrative_Duration",
+    "Informational",
+    "Informational_Duration",
+    "ProductRelated",
+    "ProductRelated_Duration",
+    "BounceRates",
+    "ExitRates",
+    "PageValues",
+    "SpecialDay",
+    "Month",
+    "OperatingSystems",
+    "Browser",
+    "Region",
+    "TrafficType",
+    "VisitorType",
+    "Weekend"
+  ],
+  "varian": {
+    "model_lengkap.joblib": {
+      "fitur_dibuang": [],
+      "threshold": 0.6142,
+      "metrik_uji": {
+        "Accuracy": 0.8918,
+        "Precision": 0.6341,
+        "Recall": 0.7304,
+        "F1": 0.6788,
+        "ROC-AUC": 0.9305,
+        "PR-AUC": 0.7403
+      }
+    },
+    "model_tanpa_pagevalues.joblib": {
+      "fitur_dibuang": [
+        "PageValues"
+      ],
+      "threshold": 0.4481,
+      "metrik_uji": {
+        "Accuracy": 0.7292,
+        "Precision": 0.3147,
+        "Recall": 0.6204,
+        "F1": 0.4176,
+        "ROC-AUC": 0.7845,
+        "PR-AUC": 0.3676
+      }
+    }
+  },
+  "semua": {
+    "rf_lengkap": {
+      "berkas": "model_lengkap.joblib",
+      "nama": "Random Forest",
+      "fitur_dibuang": [],
+      "threshold": 0.6142,
+      "metrik_uji": {
+        "Accuracy": 0.8918,
+        "Precision": 0.6341,
+        "Recall": 0.7304,
+        "F1": 0.6788,
+        "ROC-AUC": 0.9305,
+        "PR-AUC": 0.7403
+      }
+    },
+    "rf_tanpa_pagevalues": {
+      "berkas": "model_tanpa_pagevalues.joblib",
+      "nama": "Random Forest",
+      "fitur_dibuang": [
+        "PageValues"
+      ],
+      "threshold": 0.4481,
+      "metrik_uji": {
+        "Accuracy": 0.7292,
+        "Precision": 0.3147,
+        "Recall": 0.6204,
+        "F1": 0.4176,
+        "ROC-AUC": 0.7845,
+        "PR-AUC": 0.3676
+      }
+    },
+    "lr_lengkap": {
+      "berkas": "model_lr_lengkap.joblib",
+      "nama": "Logistic Regression",
+      "fitur_dibuang": [],
+      "threshold": 0.626,
+      "metrik_uji": {
+        "Accuracy": 0.8828,
+        "Precision": 0.6148,
+        "Recall": 0.6728,
+        "F1": 0.6425,
+        "ROC-AUC": 0.9129,
+        "PR-AUC": 0.6641
+      }
+    },
+    "lr_tanpa_pagevalues": {
+      "berkas": "model_lr_tanpa_pagevalues.joblib",
+      "nama": "Logistic Regression",
+      "fitur_dibuang": [
+        "PageValues"
+      ],
+      "threshold": 0.5318,
+      "metrik_uji": {
+        "Accuracy": 0.6846,
+        "Precision": 0.2966,
+        "Recall": 0.7408,
+        "F1": 0.4237,
+        "ROC-AUC": 0.7612,
+        "PR-AUC": 0.3347
+      }
+    },
+    "dt_lengkap": {
+      "berkas": "model_dt_lengkap.joblib",
+      "nama": "Decision Tree",
+      "fitur_dibuang": [],
+      "threshold": 0.741,
+      "metrik_uji": {
+        "Accuracy": 0.8869,
+        "Precision": 0.6199,
+        "Recall": 0.7173,
+        "F1": 0.665,
+        "ROC-AUC": 0.9303,
+        "PR-AUC": 0.7019
+      }
+    },
+    "dt_tanpa_pagevalues": {
+      "berkas": "model_dt_tanpa_pagevalues.joblib",
+      "nama": "Decision Tree",
+      "fitur_dibuang": [
+        "PageValues"
+      ],
+      "threshold": 0.6088,
+      "metrik_uji": {
+        "Accuracy": 0.7415,
+        "Precision": 0.3133,
+        "Recall": 0.5471,
+        "F1": 0.3985,
+        "ROC-AUC": 0.7523,
+        "PR-AUC": 0.3342
+      }
+    }
+  },
+  "opsi_kategori": {
+    "Month": [
+      "Aug",
+      "Dec",
+      "Feb",
+      "Jul",
+      "Jun",
+      "Mar",
+      "May",
+      "Nov",
+      "Oct",
+      "Sep"
+    ],
+    "VisitorType": [
+      "New_Visitor",
+      "Other",
+      "Returning_Visitor"
+    ],
+    "OperatingSystems": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8"
+    ],
+    "Browser": [
+      "1",
+      "10",
+      "11",
+      "12",
+      "13",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9"
+    ],
+    "Region": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9"
+    ],
+    "TrafficType": [
+      "1",
+      "10",
+      "11",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "2",
+      "20",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9"
+    ]
+  },
+  "rentang_numerik": {
+    "Administrative": [
+      0.0,
+      27.0
+    ],
+    "Administrative_Duration": [
+      0.0,
+      3398.75
+    ],
+    "Informational": [
+      0.0,
+      24.0
+    ],
+    "Informational_Duration": [
+      0.0,
+      2549.375
+    ],
+    "ProductRelated": [
+      0.0,
+      705.0
+    ],
+    "ProductRelated_Duration": [
+      0.0,
+      63973.52223
+    ],
+    "BounceRates": [
+      0.0,
+      0.2
+    ],
+    "ExitRates": [
+      0.0,
+      0.2
+    ],
+    "PageValues": [
+      0.0,
+      361.7637419
+    ],
+    "SpecialDay": [
+      0.0,
+      1.0
+    ]
+  },
+  "versi": {
+    "scikit-learn": "1.9.1",
+    "python": "3.14.11"
+  }
+}
