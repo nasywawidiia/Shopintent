@@ -1,11 +1,12 @@
 """ShopIntent (Streamlit): prediksi niat beli pengunjung online shop.
 
-Tampilan Beranda, Evaluasi Model, dan Profil memakai index.html + style.css yang sama dengan versi Flask,
-dimuat di dalam bingkai (iframe). Halaman Prediksi memakai form Streamlit dengan gaya yang disesuaikan.
+Semua halaman (Beranda, Prediksi, Evaluasi Model, Profil) memakai index.html + style.css yang sama dengan
+versi Flask, dimuat di dalam bingkai (iframe). Saat tombol Prediksi ditekan, data sesi dikirim ke Python
+lewat kolom tersembunyi (si_bridge), lalu hasil ketiga model dikembalikan ke halaman yang sama.
 
 Jalankan: streamlit run streamlit_app.py
 """
-import base64, json, os, re, sys, warnings
+import base64, json, os, sys, warnings
 
 import joblib
 import pandas as pd
@@ -17,26 +18,6 @@ sys.path.insert(0, BASE)  # fe_utils.py harus bisa diimpor saat memuat model
 
 HALAMAN = ["Beranda", "Prediksi", "Evaluasi Model", "Profil"]
 VIEW = {"Beranda": "beranda", "Prediksi": "prediksi", "Evaluasi Model": "model", "Profil": "profil"}
-VARIAN = {"Model lengkap": "lengkap", "Tanpa PageValues": "tanpa_pagevalues"}
-VARIAN_META = {"lengkap": "Model lengkap · threshold 0,614 · F1 uji 0,68 · PR-AUC uji 0,74",
-               "tanpa_pagevalues": "Tanpa PageValues · threshold 0,448 · F1 uji 0,42 · PR-AUC uji 0,37 · Kinerja jauh lebih rendah daripada model lengkap."}
-SPECIAL = ["0", "0.2", "0.4", "0.6", "0.8", "1"]
-DEFAULTS = dict(Administrative=1, Administrative_Duration=30.0, Informational=0, Informational_Duration=0.0,
-                ProductRelated=18, ProductRelated_Duration=600.0, BounceRates=0.3, ExitRates=2.5, PageValues=0.0,
-                SpecialDay="0", Month="May", VisitorType="Returning_Visitor", Weekend=False,
-                OperatingSystems="2", Browser="2", Region="1", TrafficType="2")
-PRESETS = {
-    "intens": ("Contoh: sesi intens", dict(Administrative=2, Administrative_Duration=60.0, Informational=1, Informational_Duration=40.0,
-               ProductRelated=30, ProductRelated_Duration=1200.0, BounceRates=1.0, ExitRates=2.0, PageValues=25.0, SpecialDay="0",
-               Month="Nov", VisitorType="Returning_Visitor", Weekend=False, OperatingSystems="2", Browser="2", Region="1", TrafficType="2")),
-    "singkat": ("Contoh: sesi singkat", dict(Administrative=0, Administrative_Duration=0.0, Informational=0, Informational_Duration=0.0,
-                ProductRelated=2, ProductRelated_Duration=30.0, BounceRates=20.0, ExitRates=20.0, PageValues=0.0, SpecialDay="0",
-                Month="May", VisitorType="Returning_Visitor", Weekend=False, OperatingSystems="1", Browser="1", Region="3", TrafficType="1")),
-    "baru": ("Contoh: pengunjung baru", dict(Administrative=1, Administrative_Duration=20.0, Informational=0, Informational_Duration=0.0,
-             ProductRelated=8, ProductRelated_Duration=250.0, BounceRates=4.0, ExitRates=8.0, PageValues=0.0, SpecialDay="0",
-             Month="Sep", VisitorType="New_Visitor", Weekend=True, OperatingSystems="2", Browser="2", Region="1", TrafficType="2")),
-}
-
 
 def baca(nama, mode="r"):
     with open(os.path.join(BASE, nama), mode, **({} if "b" in mode else {"encoding": "utf-8"})) as f:
@@ -61,113 +42,234 @@ def aset():
 
 
 SHIM = """<script>
-/* Di dalam bingkai Streamlit, ubah riwayat/penyimpanan menjadi aman. */
+/* Di dalam bingkai Streamlit, ubah riwayat menjadi aman. */
 ["pushState","replaceState"].forEach(function(k){var o=history[k];history[k]=function(){try{return o.apply(history,arguments)}catch(e){}}});
 </script>"""
 
+# Bingkai menyesuaikan tinggi isinya, sehingga hanya ada satu scroll (milik Streamlit).
+# Jika browser tidak mengizinkan, bingkai kembali memakai scroll di dalamnya.
+AUTO = """<script>
+(function(){
+  var MODE='__MODE__';           /* full = Beranda (pas satu layar), page = Evaluasi/Profil, pred = Prediksi */
+  var de=document.documentElement, pw=null, pd=null, f=null;
+  try{ pw=window.parent; pd=pw.document; f=window.frameElement; }catch(e){ pw=null; }
 
-def dokumen(view, css, html, foto, hanya_hero=False):
+  function gaya(id, css){
+    var el=pd.getElementById(id);
+    if(css===null){ if(el) el.remove(); return; }
+    if(!el){ el=pd.createElement('style'); el.id=id; pd.head.appendChild(el); }
+    el.textContent=css;
+  }
+  function testid(el){ return (el && el.getAttribute && el.getAttribute('data-testid')) || ''; }
+
+  /* Tandai pembungkus Streamlit di sekitar bingkai: padding, jarak antarelemen, dan wadah scroll. */
+  function tandai(){
+    var scroller=null, p=f.parentElement;
+    while(p && p!==pd.body && p!==pd.documentElement){
+      var cs=pw.getComputedStyle(p);
+      if(parseFloat(cs.paddingTop)>0||parseFloat(cs.paddingBottom)>0||parseFloat(cs.paddingLeft)>0) p.setAttribute('data-si-pad','');
+      if(parseFloat(cs.rowGap)>0) p.setAttribute('data-si-gap','');
+      if(!scroller && /(auto|scroll)/.test(cs.overflowY) && p.clientHeight>0) scroller=p;
+      p=p.parentElement;
+    }
+    return scroller;
+  }
+  /* Pembungkus langsung bingkai tidak boleh punya tinggi tetap atau memotong isi. */
+  function lepasBatas(){
+    var p=f.parentElement, n=0;
+    while(p && n<6 && !/stVerticalBlock|stMainBlockContainer|stMain$/.test(testid(p)) && p!==pd.body){
+      p.style.setProperty('height','auto','important');
+      p.style.setProperty('max-height','none','important');
+      p.style.setProperty('min-height','0','important');
+      p.style.setProperty('overflow','visible','important');
+      p=p.parentElement; n++;
+    }
+  }
+  /* Sembunyikan tombol Share, bintang, edit, GitHub di header Streamlit Cloud; tombol sidebar tetap. */
+  function rapikanHeader(){
+    var hd=pd.querySelector('header[data-testid="stHeader"]')||pd.querySelector('header');
+    if(!hd) return;
+    hd.querySelectorAll('button, a').forEach(function(b){
+      var info=((b.getAttribute('aria-label')||'')+' '+(b.getAttribute('title')||'')+' '+testid(b)+' '+(b.textContent||'')).toLowerCase();
+      var sidebar=/sidebar|keyboard_double_arrow|chevron/.test(info) || (b.closest && b.closest('[data-testid*="Sidebar"],[data-testid*="sidebar"]'));
+      var kiri=b.getBoundingClientRect().left < pw.innerWidth/2;   /* tombol sidebar selalu di kiri */
+      if(!sidebar && !kiri) b.style.setProperty('display','none','important');
+    });
+  }
+  function keAtas(sc){
+    try{ if(sc) sc.scrollTop=0; if(pd.scrollingElement) pd.scrollingElement.scrollTop=0; }catch(e){}
+  }
+  function atur(pertama){
+    var sc=null;
+    if(MODE==='pred'){ gaya('si-page',null); gaya('si-full',null); sc=tandai(); }
+    else{
+      sc=tandai();
+      gaya('si-page','[data-si-pad]{padding:0!important}[data-si-gap]{gap:0!important}');
+    }
+    var tinggi=sc?sc.clientHeight:pw.innerHeight;
+    de.style.setProperty('--ph',tinggi+'px');
+    if(pertama){
+      var adaHasil=window.SI_STATE && window.SI_STATE.reqRaw;
+      if(MODE!=='pred' || !adaHasil) keAtas(sc);   /* halaman baru dibuka dari atas */
+    }
+    return {sc:sc,tinggi:tinggi};
+  }
+  var info=null, sudah=false;
+  function tinggiIsi(){
+    var r=document.body.getBoundingClientRect().height;
+    return Math.ceil(Math.max(r, document.body.scrollHeight));
+  }
+  function fit(){
+    try{
+      if(!f) throw 0;
+      if(!info){ info=atur(!sudah); sudah=true; }
+      var h=tinggiIsi();
+      if(h<50) return;
+      f.style.height=h+'px'; f.setAttribute('height',h); de.classList.add('fit');
+      lepasBatas(); rapikanHeader();
+      if(MODE==='full'){
+        if(h<=info.tinggi+2){
+          gaya('si-full','html,body{overflow:hidden!important}[data-si-scroll]{overflow:hidden!important}');
+          if(info.sc){ info.sc.setAttribute('data-si-scroll',''); info.sc.scrollTop=0; }
+        } else gaya('si-full',null);
+      } else { gaya('si-full',null); }
+    }catch(e){ de.classList.add('inner-scroll'); }
+  }
+  function ulang(){ info=null; fit(); }
+  window.addEventListener('load',fit);
+  if(window.ResizeObserver) new ResizeObserver(fit).observe(document.body);
+  if(pw){ try{ pw.addEventListener('resize',ulang); window.addEventListener('pagehide',function(){ pw.removeEventListener('resize',ulang); }); }catch(e){} }
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+  setTimeout(fit,50); setTimeout(fit,600); setTimeout(fit,2000); setTimeout(fit,5000);
+})();
+</script>"""
+
+TINGGI_OTOMATIS = """
+html,body{height:auto!important;min-height:0!important;overflow:visible!important}
+body{display:flow-root!important;margin:0!important}
+html.fit,html.fit body{overflow:hidden!important}
+html.inner-scroll,html.inner-scroll body{height:100%!important;overflow:auto!important}
+"""
+
+
+# Penghubung halaman Prediksi <-> Python.
+# fetch("/compare") di index.html dicegat: data dikirim ke kolom tersembunyi Streamlit (si_bridge),
+# Streamlit menjalankan ulang skrip, lalu hasilnya dikirim balik lewat window.SI_STATE.
+JEMBATAN = """<script>
+(function(){
+  var S=window.SI_STATE||{}, memulihkan=false, asli=window.fetch;
+  function balas(obj){
+    return Promise.resolve(new Response(JSON.stringify(obj),{status:obj&&obj.error?400:200,headers:{'Content-Type':'application/json'}}));
+  }
+  function kirim(raw){
+    return new Promise(function(ok,gagal){
+      try{
+        var pw=window.parent, pd=pw.document;
+        var inp=pd.querySelector('input[aria-label="si_bridge"]')||pd.querySelector('.st-key-si_bridge input');
+        if(!inp) throw new Error('Penghubung ke Python tidak ditemukan. Muat ulang halaman.');
+        var setter=Object.getOwnPropertyDescriptor(pw.HTMLInputElement.prototype,'value').set;
+        setter.call(inp, JSON.stringify({t:Date.now(), body:raw}));
+        inp.dispatchEvent(new pw.Event('input',{bubbles:true}));
+        var k={key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true,cancelable:true};
+        inp.dispatchEvent(new pw.KeyboardEvent('keydown',k));
+        inp.dispatchEvent(new pw.KeyboardEvent('keypress',k));
+        inp.dispatchEvent(new pw.KeyboardEvent('keyup',k));
+        setTimeout(function(){ inp.dispatchEvent(new pw.FocusEvent('focusout',{bubbles:true})); inp.dispatchEvent(new pw.FocusEvent('blur')); },120);
+        setTimeout(function(){ gagal(new Error('Server Streamlit belum merespons. Muat ulang halaman, lalu tekan Prediksi lagi.')); },20000);
+      }catch(e){ gagal(e); }
+    });
+  }
+  window.fetch=function(url,opt){
+    var u=String(url), raw=(opt&&opt.body)||'';
+    if(/compare$/.test(u)){
+      if(S.res && (S.reqRaw===raw || memulihkan)){ memulihkan=false; return balas(S.res); }
+      return kirim(raw);
+    }
+    if(/predict$/.test(u)) return balas({error:'tidak dipakai'});
+    return asli.apply(this,arguments);
+  };
+  /* Setelah Streamlit memuat ulang bingkai: kembalikan isian dan tampilkan hasilnya. */
+  window.addEventListener('load',function(){
+    if(!S.reqRaw || !S.res) return;
+    try{
+      var req=JSON.parse(S.reqRaw), f=document.getElementById('form'), d=req.data||{};
+      var b=document.querySelector('[data-variant="'+req.varian+'"]'); if(b) b.click();
+      Object.keys(d).forEach(function(k){
+        var el=f.elements[k]; if(!el) return;
+        if(el.type==='checkbox') el.checked=!!d[k];
+        else if(k==='BounceRates'||k==='ExitRates') el.value=String(+(d[k]*100).toFixed(6));
+        else el.value=String(d[k]);
+      });
+      f.dispatchEvent(new Event('input',{bubbles:true}));
+      memulihkan=true;
+      document.getElementById('btn-predict').click();
+    }catch(e){}
+  });
+})();
+</script>"""
+
+
+def dokumen(view, css, html, foto, hanya_hero=False, state=None):
     """Bangun halaman penuh dari index.html: hanya satu tampilan yang diperlihatkan, tanpa sidebar."""
     h = html.replace('<link rel="stylesheet" href="style.css">', "<style>" + css + "</style>")
     h = h.replace('src="icon/foto.jpg"', f'src="{foto}"')
-    extra = (".side,.m-top,.side-toggle{display:none!important}"
-             ".deck{left:0!important;position:fixed;inset:0}"
-             ".view{opacity:0!important;visibility:hidden!important;pointer-events:none!important}"
-             f"#v-{view}{{opacity:1!important;visibility:visible!important;transform:none!important;pointer-events:auto!important}}"
-             ".hero-cta{display:none!important}")
+    extra = (TINGGI_OTOMATIS +
+             ".side,.m-top,.side-toggle,.hero-cta{display:none!important}"
+             ".deck,.deck>.track{position:static!important;left:0!important;height:auto!important;overflow:visible!important}"
+             ".view{display:none!important}"
+             f"#v-{view}{{display:block!important;position:static!important;inset:auto!important;overflow:visible!important;"
+             "opacity:1!important;visibility:visible!important;transform:none!important;pointer-events:auto!important}"
+             ".page.full,.page.full .hero-panel.home{min-height:var(--ph,860px)!important}")
     if hanya_hero:
         extra += (f"#v-{view} .page>:not(.hero-panel){{display:none!important}}"
                   f"#v-{view} .page{{width:100%!important;padding:24px 0 0!important}}"
-                  "body{background:transparent!important;background-image:none!important}.view{overflow:hidden!important}")
-    h = h.replace("</head>", f"<style>{extra}</style>{SHIM}</head>", 1)
+                  "body{background:transparent!important;background-image:none!important}")
+    if view == "prediksi" and not hanya_hero:
+        # Pesan galat versi Flask diganti agar sesuai dengan Streamlit
+        h = h.replace("Di folder proyek, jalankan: python app.py, lalu buka http://127.0.0.1:5000 di browser.",
+                      "Muat ulang halaman, lalu tekan Prediksi lagi.")
+        h = h.replace("Server prediksi tidak dapat dihubungi", "Prediksi tidak dapat diproses")
+        jembatan = "<script>window.SI_STATE=" + json.dumps(state or {}).replace("</", "<\\/") + ";</script>" + JEMBATAN
+    else:
+        jembatan = ""
+    h = h.replace("</head>", f"<style>{extra}</style>{SHIM}{jembatan}</head>", 1)
+    # Router index.html memberi atribut inert pada tampilan yang tidak aktif; buka untuk tampilan ini.
+    aktif = ("<script>(function(){var v=document.getElementById('v-" + view + "');if(!v)return;"
+             "function buka(){if(v.hasAttribute('inert'))v.removeAttribute('inert');v.removeAttribute('aria-hidden');}"
+             "buka();new MutationObserver(buka).observe(v,{attributes:true,attributeFilter:['inert','aria-hidden']});})();</script>")
+    h = h.replace("</body>", aktif + "</body>", 1)
+    mode = "pred" if hanya_hero else ("full" if view == "beranda" else "page")
+    h = h.replace("</body>", AUTO.replace("__MODE__", mode) + "</body>", 1)
     return h
 
 
-def halaman_statis(view, tinggi=900, hanya_hero=False):
+def halaman_statis(view, tinggi=900, hanya_hero=False, state=None):
     css, html, foto = aset()
-    components.html(dokumen(view, css, html, foto, hanya_hero), height=tinggi, scrolling=not hanya_hero)
+    components.html(dokumen(view, css, html, foto, hanya_hero, state), height=tinggi, scrolling=True)
 
 
-def persen(x):
-    return f"{x * 100:.1f}".replace(".", ",") + "%"
-
-
-def prediksi(semua, fitur, varian, nilai):
-    d = dict(nilai)
-    d["BounceRates"] = float(d["BounceRates"]) / 100
-    d["ExitRates"] = float(d["ExitRates"]) / 100
-    d["SpecialDay"] = float(d["SpecialDay"])
-    if varian == "tanpa_pagevalues":
-        d["PageValues"] = 0.0
-    df = pd.DataFrame([d])[fitur]
-    out = []
-    for kode in ["lr", "dt", "rf"]:
-        m = semua[f"{kode}_{varian}"]
-        p = float(m["model"].predict_proba(df)[0, 1])
-        t = float(m["threshold"])
-        out.append(dict(kode=kode, nama=m["nama"], probability=p, threshold=t, label=int(p >= t), f1_uji=float(m["metrik_uji"]["F1"])))
-    return out
-
-
-def html_hasil(varian_label, varian, hasil):
-    """Kartu hasil + perbandingan tiga model, memakai kelas CSS yang sama dengan versi Flask."""
-    rf = next(x for x in hasil if x["kode"] == "rf")
-    yes = rf["label"] == 1
-    circ = 364.42
-    off = circ * (1 - rf["probability"])
-    judul = "Sesi ini diprediksi berakhir dengan pembelian" if yes else "Sesi ini diprediksi tidak berakhir dengan pembelian"
-    teks = ("Probabilitas pembelian mencapai atau melampaui threshold model." if yes
-            else "Probabilitas pembelian berada di bawah threshold model.")
-    fine = ("Varian tanpa PageValues kurang akurat (F1 uji 0,42). Perlakukan hasil ini sebagai perkiraan kasar."
-            if varian == "tanpa_pagevalues" else "Prediksi menggambarkan pola pada data historis dan bukan kepastian perilaku pengunjung.")
-    n_yes = sum(x["label"] for x in hasil)
-    ringkas = ("Ketiga model sepakat: sesi ini diprediksi membeli." if n_yes == 3 else
-               "Ketiga model sepakat: sesi ini diprediksi tidak membeli." if n_yes == 0 else
-               f"{n_yes} dari 3 model memprediksi membeli, jadi model berbeda pendapat.")
-    catatan = ("Kesepakatan ketiga model membuat hasil lebih meyakinkan. Random Forest tetap menjadi acuan karena kinerjanya terbaik pada data uji."
-               if n_yes in (0, 3) else
-               "Jika model berbeda pendapat, utamakan Random Forest karena kinerjanya terbaik pada data uji (F1 dan PR-AUC tertinggi).")
-    baris = "".join(
-        f'<div class="cmp-row"><div class="cmp-name">{x["nama"]}{"<em>dipakai</em>" if x["kode"] == "rf" else ""}</div>'
-        f'<div class="cmp-track"><i class="{"yes" if x["label"] else "no"}" style="width:{x["probability"] * 100:.1f}%"></i>'
-        f'<b style="left:{x["threshold"] * 100:.1f}%"></b></div>'
-        f'<div class="cmp-val"><strong>{persen(x["probability"])}</strong><span>thr {persen(x["threshold"])}</span></div></div>' for x in hasil)
-    tabel = "".join(
-        f'<tr class="{"pick" if x["kode"] == "rf" else ""}"><td>{x["nama"]}</td><td class="num">{persen(x["probability"])}</td>'
-        f'<td><span class="dec {"yes" if x["label"] else "no"}">{"Membeli" if x["label"] else "Tidak"}</span></td>'
-        f'<td class="num">{x["f1_uji"]:.3f}'.replace(".", ",") + '</td></tr>' for x in hasil)
-    return f"""<div class="page" style="padding:8px 0 24px;width:100%">
-<div class="result" data-state="{"yes" if yes else "no"}">
-  <div class="gauge"><svg viewBox="0 0 140 140"><circle class="bg" cx="70" cy="70" r="58"/>
-    <circle class="fg" cx="70" cy="70" r="58" stroke-dasharray="364.4" style="stroke-dashoffset:{off:.1f}"/>
-    <line class="tick" x1="70" y1="6" x2="70" y2="22" transform="rotate({rf["threshold"] * 360:.1f} 70 70)"/></svg>
-    <div class="gauge-center"><b>{persen(rf["probability"])}</b><span>peluang beli</span></div></div>
-  <div><span class="verdict">{"Berpotensi membeli" if yes else "Belum berpotensi membeli"}</span>
-    <h3>{judul}</h3><p>{teks}</p>
-    <div class="facts"><div class="fact"><b>{persen(rf["probability"])}</b>Probabilitas beli</div>
-      <div class="fact"><b>{persen(rf["threshold"])}</b>Threshold</div>
-      <div class="fact"><b>{varian_label}</b>Random Forest</div></div>
-    <p class="fine{" warn" if varian == "tanpa_pagevalues" else ""}">{fine}</p></div>
-</div>
-<section class="cmp"><div class="block-head"><h2>Bandingkan ketiga model</h2><p>{ringkas}</p></div>
-<div class="two-col" style="grid-template-columns:1.25fr 1fr">
-  <div class="card"><h3 class="t">Probabilitas pembelian per model</h3>
-    <p class="sub-t">Batang = peluang beli menurut model. Garis hitam = threshold: batang yang melewatinya berarti model memprediksi membeli.</p>
-    <div class="cmp-rows">{baris}</div>
-    <div class="cmp-legend"><span><i class="lg yes"></i>Membeli</span><span><i class="lg no"></i>Tidak membeli</span><span><i class="lg thr"></i>Threshold model</span></div></div>
-  <div class="card"><h3 class="t">Ringkasan</h3>
-    <div class="table-wrap"><table class="data cmp-table"><thead><tr><th>Model</th><th class="num">Peluang</th><th>Keputusan</th><th class="num">F1 uji</th></tr></thead><tbody>{tabel}</tbody></table></div>
-    <p class="note" style="margin:0">{catatan}</p></div>
-</div></section></div>"""
-
-
-def iframe_hasil(varian_label, varian, hasil, sempit=False):
-    css, _, _ = aset()
-    doc = (f"<!doctype html><html lang='id'><head><meta charset='utf-8'>"
-           f"<link href='https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap' rel='stylesheet'>"
-           f"<style>{css}body{{height:auto!important;overflow:auto!important;background-image:none!important;background:transparent!important}}</style></head>"
-           f"<body>{html_hasil(varian_label, varian, hasil)}</body></html>")
-    components.html(doc, height=1000 if sempit else 800, scrolling=True)
+def bandingkan(semua, fitur, body):
+    """Sama dengan endpoint /compare di app.py (Flask)."""
+    try:
+        varian, data = body.get("varian"), body.get("data")
+        if varian not in ("lengkap", "tanpa_pagevalues"):
+            raise ValueError("Varian model tidak dikenal.")
+        if not isinstance(data, dict):
+            raise ValueError("Field data tidak ada.")
+        hilang = [k for k in fitur if k not in data]
+        if hilang:
+            raise ValueError("Fitur belum lengkap: " + ", ".join(hilang))
+        df = pd.DataFrame([data])[fitur]
+        hasil = []
+        for kode in ["lr", "dt", "rf"]:
+            m = semua[f"{kode}_{varian}"]
+            p = float(m["model"].predict_proba(df)[0, 1])
+            t = float(m["threshold"])
+            hasil.append({"kode": kode, "nama": m["nama"], "probability": p, "threshold": t, "label": int(p >= t),
+                          "f1_uji": m["metrik_uji"]["F1"], "prauc_uji": m["metrik_uji"]["PR-AUC"]})
+        return {"varian": varian, "hasil": hasil}
+    except Exception as e:  # pesan galat dikirim ke halaman
+        return {"error": str(e)}
 
 
 GAYA = """
@@ -218,101 +320,62 @@ div[data-baseweb="input"] input,div[data-baseweb="select"] *{color:var(--ink)!im
 label[data-testid="stWidgetLabel"] p{font-size:13px;font-weight:600;color:var(--ink2)!important}
 .meta{color:var(--ink2);font-size:13px;margin:6px 0 14px}
 iframe{border:0;width:100%;display:block}
+/* kolom penghubung disembunyikan dari tampilan */
+.st-key-si_bridge,div[data-testid="stElementContainer"]:has(input[aria-label="si_bridge"]),div.element-container:has(input[aria-label="si_bridge"]){position:absolute!important;left:-10000px!important;top:0!important;width:10px!important;height:1px!important;overflow:hidden!important;opacity:0!important}
+/* tombol Fork/GitHub di Streamlit Cloud */
+[data-testid="stToolbarActions"],[data-testid="stToolbarActionButton"]{display:none!important}
+section[data-testid="stSidebar"] .stButton>button [data-testid="stIconMaterial"]{color:inherit!important;font-size:20px;margin-right:6px}
 </style>
 """
 GAYA_PENUH = """<style>
 .block-container,div[data-testid="stMainBlockContainer"]{padding:0!important}
-section[data-testid="stMain"],section.main{overflow:hidden!important}
 section[data-testid="stMain"] div[data-testid="stVerticalBlock"],section.main div[data-testid="stVerticalBlock"]{gap:0!important}
-section[data-testid="stMain"] iframe,section.main iframe{height:100vh!important;height:100dvh!important}
 </style>"""
 GAYA_PREDIKSI = """<style>
 .block-container,div[data-testid="stMainBlockContainer"]{padding:0 clamp(16px,3vw,40px) 48px!important}
 </style>"""
 
 
+IKON = {"Beranda": ":material/home:", "Prediksi": ":material/my_location:",
+        "Evaluasi Model": ":material/bar_chart:", "Profil": ":material/person:"}
+
+
 def main():
     st.set_page_config(page_title="ShopIntent", page_icon="🛒", layout="wide")
     st.markdown(GAYA, unsafe_allow_html=True)
     info, semua = muat_model()
-    fitur, opsi = info["fitur_masukan"], info["opsi_kategori"]
+    ss = st.session_state
 
     with st.sidebar:
-        st.markdown('<div class="brand"><span class="logo"><svg viewBox="0 0 24 24"><path d="M3 4h2.2l2 11h10.4l2-8H6.3"/><circle cx="9" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></svg></span><div><b>ShopIntent</b><small>Niat beli pengunjung</small></div></div>',
-                    unsafe_allow_html=True)
-        if "halaman" not in st.session_state:
-            st.session_state.halaman = HALAMAN[0]
+        st.markdown('<div class="brand"><span class="logo"><svg viewBox="0 0 24 24"><path d="M3 4h2.2l2 11h10.4l2-8H6.3"/>'
+                    '<circle cx="9" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></svg></span>'
+                    '<div><b>ShopIntent</b><small>Niat beli pengunjung</small></div></div>', unsafe_allow_html=True)
+        if "halaman" not in ss:
+            ss.halaman = HALAMAN[0]
         for nama in HALAMAN:
-            if st.button(nama, key="nav_" + nama, use_container_width=True,
-                         type="primary" if st.session_state.halaman == nama else "secondary"):
-                st.session_state.halaman = nama
+            if st.button(nama, key="nav_" + nama, icon=IKON[nama], use_container_width=True,
+                         type="primary" if ss.halaman == nama else "secondary"):
+                ss.halaman = nama
                 st.rerun()
-        halaman = st.session_state.halaman
         st.markdown('<div class="sidecard"><b>Nasywa Widia Putri · 2455301143</b><br>Machine Learning<br>'
                     'Dosen: Assad Hidayat, S.Kom., M.Kom.<br>Politeknik Caltex Riau</div>', unsafe_allow_html=True)
 
+    st.markdown(GAYA_PENUH, unsafe_allow_html=True)
+    halaman = ss.halaman
     if halaman != "Prediksi":
-        st.markdown(GAYA_PENUH, unsafe_allow_html=True)
         halaman_statis(VIEW[halaman], 900)
         return
 
-    st.markdown(GAYA_PREDIKSI, unsafe_allow_html=True)
-    halaman_statis("prediksi", 250, hanya_hero=True)
-    ss = st.session_state
-    if "v" not in ss:
-        ss.v = dict(DEFAULTS)
-    if "varian_label" not in ss:
-        ss.varian_label = "Model lengkap"
-    c = st.columns([1.2, 1.2, 1.3, 1.3, 1.5, 0.7])
-    for col, nama in zip(c[:2], VARIAN):
-        if col.button(nama, key="var_" + nama, use_container_width=True,
-                      type="primary" if ss.varian_label == nama else "secondary"):
-            ss.varian_label = nama; ss.pop("hasil", None); st.rerun()
-    for col, kode in zip(c[2:5], PRESETS):
-        if col.button(PRESETS[kode][0], key="p_" + kode, use_container_width=True):
-            ss.v = dict(PRESETS[kode][1]); ss.pop("hasil", None); st.rerun()
-    if c[5].button("Reset", key="reset", use_container_width=True):
-        ss.v = dict(DEFAULTS); ss.pop("hasil", None); st.rerun()
-    label = ss.varian_label
-    varian = VARIAN[label]
-    st.markdown(f'<p class="meta"><b>{VARIAN_META[varian].split(" · ")[0]}</b> · ' + " · ".join(VARIAN_META[varian].split(" · ")[1:]) + "</p>",
-                unsafe_allow_html=True)
-    v = ss.v
-    with st.form("form"):
-        k1, k2, k3 = st.columns(3)
-        x = {}
-        with k1, st.container(border=True):
-            st.markdown('<div class="kartu"><span style="color:#fff">▤</span><div><b>Aktivitas Halaman</b><small>Jumlah halaman dan durasi</small></div></div>', unsafe_allow_html=True)
-            x["Administrative"] = st.number_input("Administrative (halaman)", 0, 100, int(v["Administrative"]))
-            x["Administrative_Duration"] = st.number_input("Administrative_Duration (detik)", 0.0, 10000.0, float(v["Administrative_Duration"]))
-            x["Informational"] = st.number_input("Informational (halaman)", 0, 100, int(v["Informational"]))
-            x["Informational_Duration"] = st.number_input("Informational_Duration (detik)", 0.0, 10000.0, float(v["Informational_Duration"]))
-            x["ProductRelated"] = st.number_input("ProductRelated (halaman)", 0, 1000, int(v["ProductRelated"]))
-            x["ProductRelated_Duration"] = st.number_input("ProductRelated_Duration (detik)", 0.0, 100000.0, float(v["ProductRelated_Duration"]))
-        with k2, st.container(border=True):
-            st.markdown('<div class="kartu"><span style="color:#fff">◔</span><div><b>Perilaku Sesi</b><small>Indikator dari alat analitik</small></div></div>', unsafe_allow_html=True)
-            x["BounceRates"] = st.number_input("BounceRates (%)", 0.0, 100.0, float(v["BounceRates"]))
-            x["ExitRates"] = st.number_input("ExitRates (%)", 0.0, 100.0, float(v["ExitRates"]))
-            x["PageValues"] = st.number_input("PageValues", 0.0, 500.0, float(v["PageValues"]), disabled=(varian == "tanpa_pagevalues"),
-                                              help="Tidak dipakai pada varian Tanpa PageValues." if varian == "tanpa_pagevalues" else None)
-            x["SpecialDay"] = st.selectbox("SpecialDay (0 sampai 1)", SPECIAL, SPECIAL.index(str(v["SpecialDay"])))
-        with k3, st.container(border=True):
-            st.markdown('<div class="kartu"><span style="color:#fff">◎</span><div><b>Konteks Kunjungan</b><small>Waktu, pengunjung, perangkat</small></div></div>', unsafe_allow_html=True)
-            x["Month"] = st.selectbox("Month", opsi["Month"], opsi["Month"].index(v["Month"]))
-            x["VisitorType"] = st.selectbox("VisitorType", opsi["VisitorType"], opsi["VisitorType"].index(v["VisitorType"]))
-            x["OperatingSystems"] = st.selectbox("OperatingSystems", opsi["OperatingSystems"], opsi["OperatingSystems"].index(str(v["OperatingSystems"])))
-            x["Browser"] = st.selectbox("Browser", opsi["Browser"], opsi["Browser"].index(str(v["Browser"])))
-            x["Region"] = st.selectbox("Region", opsi["Region"], opsi["Region"].index(str(v["Region"])))
-            x["TrafficType"] = st.selectbox("TrafficType", opsi["TrafficType"], opsi["TrafficType"].index(str(v["TrafficType"])))
-            x["Weekend"] = st.toggle("Akhir pekan", bool(v["Weekend"]))
-        st.caption("Periksa isian, lalu tekan Prediksi. Hasil berupa probabilitas pembelian dan keputusan berdasarkan threshold model.")
-        kirim = st.form_submit_button("Prediksi", type="primary")
-    if kirim:
-        ss.v = {**x}
-        ss.hasil = (label, varian, prediksi(semua, fitur, varian, x))
-    if "hasil" in ss:
-        lbl, vr, hasil = ss.hasil
-        iframe_hasil(lbl, vr, hasil)
+    # Kolom tersembunyi penghubung halaman Prediksi dengan Python
+    pesan = st.text_input("si_bridge", key="si_bridge", label_visibility="collapsed")
+    if pesan and pesan != ss.get("si_terakhir"):
+        ss.si_terakhir = pesan
+        try:
+            raw = json.loads(pesan)["body"]
+            ss.si_state = {"reqRaw": raw, "res": bandingkan(semua, info["fitur_masukan"], json.loads(raw))}
+        except Exception as e:
+            ss.si_state = {"reqRaw": "", "res": {"error": f"Permintaan tidak valid: {e}"}}
+    halaman_statis("prediksi", 1400, state=ss.get("si_state"))
 
 
 main()
